@@ -1,0 +1,19 @@
+[package]
+name = "snake_game_rl_rust"
+version = "0.1.0"
+edition = "2024"
+description = "Interactive Reinforcement Learning Snake Studio in 100% Native Rust with Liquid Glass UI"
+license = "MIT"
+repository = "https://github.com/arifian853/snake_game_rl_rust"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "wgpu", "wayland", "x11"] }
+bytemuck = { version = "1.18", features = ["derive"] }
+rand = "0.8"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
