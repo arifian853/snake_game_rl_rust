@@ -2,8 +2,10 @@ name: Release macOS DMG, Windows EXE & Linux
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+    paths:
+      - 'VERSION'
   workflow_dispatch:
 
 permissions:
@@ -34,11 +36,13 @@ jobs:
 
       - name: Package Snake RL.app into DMG
         run: |
+          VER=$(tr -d '[:space:]' < VERSION)
+          rm -rf dmg_stage
           APP_DIR="dmg_stage/Snake RL.app"
           mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
           cp "target/${{ matrix.target }}/release/snake_game_rl_rust" "$APP_DIR/Contents/MacOS/snake_game_rl_rust"
           chmod +x "$APP_DIR/Contents/MacOS/snake_game_rl_rust"
-          cat << 'EOF' > "$APP_DIR/Contents/Info.plist"
+          cat << EOF > "$APP_DIR/Contents/Info.plist"
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -50,9 +54,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>id.arifian.snake-rl</string>
             <key>CFBundleVersion</key>
-            <string>0.1.0</string>
+            <string>${VER}</string>
             <key>CFBundleShortVersionString</key>
-            <string>0.1.0</string>
+            <string>${VER}</string>
             <key>CFBundleExecutable</key>
             <string>snake_game_rl_rust</string>
             <key>CFBundlePackageType</key>
@@ -65,7 +69,11 @@ jobs:
           </plist>
           EOF
           ln -s /Applications dmg_stage/Applications
-          hdiutil create -volname "Snake RL" -srcfolder dmg_stage -ov -format UDZO "${{ matrix.dmg_name }}"
+          for attempt in 1 2 3; do
+            hdiutil create -volname "Snake RL" -srcfolder dmg_stage -ov -format UDZO "${{ matrix.dmg_name }}" && break
+            echo "hdiutil retry $attempt..."
+            sleep 5
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -113,7 +121,7 @@ jobs:
       - name: Install Linux GUI dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev
+          sudo apt-get install -y pkg-config libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -136,9 +144,17 @@ jobs:
 
   release:
     needs: [build-macos, build-windows, build-linux]
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Read release version
+        id: ver
+        run: |
+          VER=$(tr -d '[:space:]' < VERSION)
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -146,5 +162,7 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Snake RL ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           files: artifacts/*
