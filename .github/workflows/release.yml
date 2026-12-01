@@ -21,7 +21,7 @@ jobs:
             dmg_name: SnakeRL-macOS-AppleSilicon.dmg
           - target: x86_64-apple-darwin
             dmg_name: SnakeRL-macOS-Intel.dmg
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
